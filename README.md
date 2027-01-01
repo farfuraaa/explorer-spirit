@@ -12,11 +12,14 @@ Additionally, delicious goldnuts are hidden in the most remote places of each re
 
 - Opening the map shows how many rooms of the region you have visited, and the percentage.
 - Each region hides up to 12 glowing goldnuts, usually at least 8. Dead ends come first, then the rooms farthest from the region's gates. Shelters are never used.
+- When you finish a goldnut, the bar at the bottom of the screen shows your count going up by one.
 - A goldnut counts only when you have eaten all of it. Until then, it goes back to its own room when you sleep.
 - A goldnut is a little bigger than a rock and behaves like one: you can throw it, it bounces and rolls, and it stuns what it hits.
 - Every region is set up by itself the first time you enter it, and your progress is kept in your normal save.
 
 ![A goldnut lying on the ground next to the slugcat](images/goldnut.jpg)
+
+![The count going up after eating a goldnut](images/eating-message.jpg)
 
 ## Install
 

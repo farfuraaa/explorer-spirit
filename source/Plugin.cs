@@ -7,9 +7,9 @@ namespace RoomCounter
 {
 #if DEV
     // Loaded from BepInEx/scripts with F6. Takes over from whichever copy is running.
-    [BepInPlugin(ID + ".dev", "Explorer Spirit (dev)", "0.9.1")]
+    [BepInPlugin(ID + ".dev", "Explorer Spirit (dev)", "0.9.2")]
 #else
-    [BepInPlugin(ID, "Explorer Spirit", "0.9.1")]
+    [BepInPlugin(ID, "Explorer Spirit", "0.9.2")]
 #endif
     public class Plugin : BaseUnityPlugin
     {
@@ -314,8 +314,8 @@ namespace RoomCounter
                 bool trophies = Settings.ShowGoldnuts.Value && Settings.HideTrophies.Value && trophiesTotal > 0;
                 if (trophies && trophyIcon == null)
                 {
-                    trophyIcon = new FSprite(Trophy.Picture(1), true) { alpha = 0f };
-                    trophyIcon.scale = 28f / trophyIcon.height;
+                    trophyIcon = new FSprite(Trophy.Picture(0), true) { alpha = 0f };
+                    trophyIcon.scale = 19.6f / trophyIcon.height;
                     hud.fContainers[1].AddChild(trophyIcon);
                 }
                 if (trophyIcon != null) trophyIcon.isVisible = trophies;
@@ -349,8 +349,10 @@ namespace RoomCounter
             int seed = TrophyMath.Seed(room.game.GetStorySession.saveState.seed, name);
             Trophy.Put(room, Trophy.FindSpot(room, seed), TrophyMath.Draw(seed), name, () =>
             {
+                int before = RoomLog.TrophiesFound.Read(save, region).Count;
                 RoomLog.TrophiesFound.Add(save, region, name);
                 lastRoom = null;   // count again
+                Announce(before, RoomLog.TrophiesFound.Read(save, region).Count, RoomLog.TrophyRooms.Read(save, region).Count);
             });
             Plugin.Log.LogInfo("Gold placed in " + name);
 #if DEV
@@ -417,8 +419,53 @@ namespace RoomCounter
             Plugin.Log.LogInfo(world.name + " " + here.name + ": rooms " + visited + "/" + total + ", gold " + trophiesFound + "/" + trophiesTotal + " in " + string.Join(" ", hidden.ToArray()));
         }
 
+        // The game's own bar at the bottom of the screen, with our goldnut and count on it.
+        class Notice { public HUD.TextPrompt.Message Bar; public string Before, After; }
+        readonly List<Notice> notices = new List<Notice>();
+        const int NoticeTime = 220, NoticeStep = 70;   // ticks it stays, and ticks until the number goes up
+        FLabel noticeCount;
+        FSprite noticeIcon;
+
+        void Announce(int before, int after, int all)
+        {
+            HUD.TextPrompt prompt = hud.textPrompt;
+            if (prompt == null) return;
+            prompt.AddMessage(" ", 10, NoticeTime, true, true, 0f, new List<MultiplayerUnlocks.SandboxUnlockID>());
+            notices.Add(new Notice { Bar = prompt.messages[prompt.messages.Count - 1], Before = before + " / " + all, After = after + " / " + all });
+        }
+
+        void DrawNotice(float timeStacker)
+        {
+            if (notices.Count == 0) return;
+            HUD.TextPrompt prompt = hud.textPrompt;
+            notices.RemoveAll(n => !prompt.messages.Contains(n.Bar));
+            if (noticeCount == null)
+            {
+                // Made only now, so that they lie on top of the bar.
+                noticeCount = Make(new Color(1f, 1f, 1f));
+                noticeCount.alignment = FLabelAlignment.Left;
+                noticeIcon = new FSprite(Trophy.Picture(0), true);
+                noticeIcon.scale = 28f / noticeIcon.height;
+                hud.fContainers[1].AddChild(noticeIcon);
+            }
+            Notice now = prompt.messages.Count == 0 ? null : notices.Find(n => n.Bar == prompt.messages[0]);
+            float alpha = 0f;
+            if (now != null && prompt.currentlyShowing == HUD.TextPrompt.InfoID.Message)
+            {
+                float show = Mathf.Lerp(prompt.lastShow, prompt.show, timeStacker);
+                alpha = RWCustom.Custom.SCurve(Mathf.InverseLerp(0.5f, 1f, show), 0.8f);
+                noticeCount.text = now.Bar.time > NoticeTime - NoticeStep ? now.Before : now.After;
+            }
+            Vector2 safe = hud.rainWorld.options.SafeScreenOffset;
+            noticeIcon.x = safe.x + 20.01f + noticeIcon.width / 2f;
+            noticeCount.x = safe.x + 32.01f + noticeIcon.width;
+            noticeIcon.y = noticeCount.y = safe.y + 30.01f;
+            noticeIcon.alpha = noticeCount.alpha = alpha;
+        }
+
         public override void Draw(float timeStacker)
         {
+            DrawNotice(timeStacker);
             Vector2 screen = hud.rainWorld.options.ScreenSize;
             float alpha = Mathf.Lerp(lastFade, fade, timeStacker);
             Row(screen.x - 30.01f, screen.y - 35.01f, alpha, percent, count, title);
@@ -452,6 +499,7 @@ namespace RoomCounter
             percent.RemoveFromContainer();
             if (trophyIcon != null) trophyIcon.RemoveFromContainer();
             trophyCount.RemoveFromContainer();
+            if (noticeCount != null) { noticeCount.RemoveFromContainer(); noticeIcon.RemoveFromContainer(); }
         }
     }
 }
