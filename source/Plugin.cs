@@ -7,9 +7,9 @@ namespace RoomCounter
 {
 #if DEV
     // Loaded from BepInEx/scripts with F6. Takes over from whichever copy is running.
-    [BepInPlugin(ID + ".dev", "Explorer Spirit (dev)", "0.9.0")]
+    [BepInPlugin(ID + ".dev", "Explorer Spirit (dev)", "0.9.1")]
 #else
-    [BepInPlugin(ID, "Explorer Spirit", "0.9.0")]
+    [BepInPlugin(ID, "Explorer Spirit", "0.9.1")]
 #endif
     public class Plugin : BaseUnityPlugin
     {
@@ -307,11 +307,11 @@ namespace RoomCounter
             fade = Mathf.Clamp01(fade + (show ? 0.1f : -0.1f));
             if (show)
             {
-                string mode = Settings.Mode.Value;
-                title.text = mode == "Rooms left" ? "Rooms left" : "Rooms";
-                count.text = RoomMath.CountText(mode, visited, total);
-                percent.text = RoomMath.PercentText(mode, visited, total);
-                bool trophies = Settings.HideTrophies.Value && trophiesTotal > 0;
+                bool rooms = Settings.ShowRooms.Value, part = Settings.ShowPercentage.Value, left = Settings.RoomsLeft.Value;
+                title.text = !rooms && !part ? "" : rooms && left ? "Rooms left" : "Rooms";
+                count.text = rooms ? RoomMath.CountText(left, visited, total) : "";
+                percent.text = part ? RoomMath.PercentText(visited, total) : "";
+                bool trophies = Settings.ShowGoldnuts.Value && Settings.HideTrophies.Value && trophiesTotal > 0;
                 if (trophies && trophyIcon == null)
                 {
                     trophyIcon = new FSprite(Trophy.Picture(1), true) { alpha = 0f };
@@ -353,6 +353,9 @@ namespace RoomCounter
                 lastRoom = null;   // count again
             });
             Plugin.Log.LogInfo("Gold placed in " + name);
+#if DEV
+            Plugin.Log.LogInfo("Stands on: " + Trophy.Kind);
+#endif
         }
 
         void Count(World world, AbstractRoom here, bool guess)
@@ -419,11 +422,12 @@ namespace RoomCounter
             Vector2 screen = hud.rainWorld.options.ScreenSize;
             float alpha = Mathf.Lerp(lastFade, fade, timeStacker);
             Row(screen.x - 30.01f, screen.y - 35.01f, alpha, percent, count, title);
-            float left = Row(screen.x - 30.01f, screen.y - 72.01f, alpha, trophyCount);
+            float second = screen.y - (title.text.Length > 0 ? 72.01f : 35.01f);   // moves up when it is alone
+            float left = Row(screen.x - 30.01f, second, alpha, trophyCount);
             if (trophyIcon == null) return;
             trophyIcon.alpha = alpha;
             trophyIcon.x = left + 10f - trophyIcon.width / 2f;
-            trophyIcon.y = screen.y - 72.01f;
+            trophyIcon.y = second;
         }
 
         // Laid out from the right edge. Returns where the next thing to the left would end.

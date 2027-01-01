@@ -42,16 +42,14 @@ namespace RoomCounter
             return named;
         }
 
-        public static string CountText(string mode, int visited, int total)
+        public static string CountText(bool left, int visited, int total)
         {
-            if (mode == "Rooms left") return (total - visited).ToString();
-            return mode == "Percentage only" ? "" : visited + " / " + total;
+            return left ? (total - visited).ToString() : visited + " / " + total;
         }
 
-        public static string PercentText(string mode, int visited, int total)
+        // Rounded down, so 100% only ever means every room.
+        public static string PercentText(int visited, int total)
         {
-            if (mode == "Rooms left" || mode == "Count only") return "";
-            // Rounded down, so 100% only ever means every room.
             return (visited * 100 / total) + "%";
         }
     }

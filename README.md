@@ -16,7 +16,7 @@ Additionally, delicious goldnuts are hidden in the most remote places of each re
 - A goldnut is a little bigger than a rock and behaves like one: you can throw it, it bounces and rolls, and it stuns what it hits.
 - Every region is set up by itself the first time you enter it, and your progress is kept in your normal save.
 
-![A goldnut in the Scavenger Den](images/goldnut.jpg)
+![A goldnut lying on the ground next to the slugcat](images/goldnut.jpg)
 
 ## Install
 
@@ -28,12 +28,17 @@ Made for Rain World 1.11.8.
 
 ## Settings
 
-In Remix you can:
+In Remix you can switch these on or off. All of them are on by default:
 
-- always show the counter, instead of only on the map
-- choose between count, percentage and rooms left
-- count rooms you visited before installing the mod (on by default)
-- turn the goldnuts off
+- show the rooms on the map
+- show the percentage on the map
+- show the goldnuts on the map
+- put goldnuts in the world (the ones you already ate stay counted)
+- count rooms you visited before installing the mod
+
+Two more are off by default: show how many rooms are left instead of how many you visited, and always show the counters instead of only on the map.
+
+![The options in Remix](images/remix-options.jpg)
 
 ## Building
 

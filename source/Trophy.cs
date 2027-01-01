@@ -10,19 +10,19 @@ namespace RoomCounter
     // Hold grab to eat it. It only counts once the last bite is gone.
     public class Trophy : Rock, IPlayerEdible
     {
-        const float Size = 19f;
+        const float Size = 19f, Radius = 6f;   // a rock has a radius of 5
         const int WholeBites = 3;
         const string Glint = "illustrations/roomglint";
         static readonly Color Gold = new Color(1f, 0.78f, 0.28f);
         public static readonly List<Trophy> Live = new List<Trophy>();
         static AbstractPhysicalObject.AbstractObjectType kind;
 
-        readonly Vector2 home;
+        readonly Vector2 rest;
         readonly int picture;
         readonly string origin;
         readonly Action eaten;
         LightSource glow, halo;
-        bool touched;
+        bool touched, tall;
         int bites = WholeBites, tick, holdTime;
         float time, lastTime;
 
@@ -33,8 +33,8 @@ namespace RoomCounter
 
         Trophy(AbstractPhysicalObject thing, Vector2 home, int picture, string origin, Action eaten) : base(thing, thing.world)
         {
-            this.home = home; this.picture = picture; this.origin = origin; this.eaten = eaten;
-            bodyChunks[0].rad = 6f;   // a rock is 5
+            rest = home; this.picture = picture; this.origin = origin; this.eaten = eaten;
+            bodyChunks[0].rad = Radius;
             firstChunk.HardSetPosition(home);
             tick = picture % TrophyMath.TwinkleEvery;   // so they do not all flash together
         }
@@ -42,6 +42,7 @@ namespace RoomCounter
         public static void Put(Room room, Vector2 home, int picture, string origin, Action eaten)
         {
             if (kind == null) kind = new AbstractPhysicalObject.AbstractObjectType("ExplorerGold", true);
+            home = Ground(room, home);
             // Never saved by the game: when its room unloads it goes, and it is put back next visit.
             var thing = new AbstractPhysicalObject(room.world, kind, null, room.GetWorldCoordinate(home), room.game.GetNewID());
             thing.destroyOnAbstraction = true;
@@ -51,6 +52,27 @@ namespace RoomCounter
             trophy.PlaceInRoom(room);
             trophy.firstChunk.HardSetPosition(home);
             Live.Add(trophy);
+        }
+
+        // From the middle of a tile straight down to where a goldnut touches the ground.
+        static Vector2 Ground(Room room, Vector2 middle)
+        {
+            IntVector2 tile = room.GetTilePosition(middle);
+            int drop = Drop(room, tile.x, tile.y, 3);
+            if (drop < 0) return middle;   // high on a pole
+            Vector2 here = room.MiddleOfTile(tile.x, tile.y - drop);
+            return here + new Vector2(0f, room.GetTile(tile.x, tile.y - drop).Terrain == Room.Tile.TerrainType.Slope ? Radius * 1.4f : Radius - 10f);
+        }
+
+        // How many tiles down the ground is, or -1 when it is further than "most".
+        static int Drop(Room room, int x, int y, int most)
+        {
+            for (int down = 0; down <= most && y - down > 0; down++)
+            {
+                Room.Tile below = room.GetTile(x, y - down - 1);
+                if (room.GetTile(x, y - down).Terrain == Room.Tile.TerrainType.Slope || below.Solid || below.Terrain == Room.Tile.TerrainType.Floor) return down;
+            }
+            return -1;
         }
 
         // Still somewhere in this game, perhaps carried off to another room.
@@ -123,6 +145,8 @@ namespace RoomCounter
         {
             CreatureTemplate walker = StaticWorld.GetCreatureTemplate(CreatureTemplate.Type.Scavenger);
             var good = new List<IntVector2>();
+            var platform = new List<IntVector2>();
+            var low = new List<IntVector2>();
             var climb = new List<IntVector2>();
             var any = new List<IntVector2>();
             var wet = new List<IntVector2>();
@@ -143,12 +167,13 @@ namespace RoomCounter
                     if (floor && !below.Solid && below.Terrain != Room.Tile.TerrainType.Floor) continue;
                     var spot = new IntVector2(x, y);
                     if (!room.aimap.AnyExitReachableFromTile(spot, walker)) { if (floor && reach[x, y]) any.Add(spot); }
-                    else (floor ? good : climb).Add(spot);
+                    else if (floor) (below.Solid ? good : platform).Add(spot);
+                    else (Drop(room, x, y, 3) < 0 ? climb : low).Add(spot);   // a pole, if possible just above the ground
                 }
-            List<IntVector2> from = good.Count > 0 ? good : climb.Count > 0 ? climb : any.Count > 0 ? any
+            List<IntVector2> from = good.Count > 0 ? good : platform.Count > 0 ? platform : low.Count > 0 ? low : climb.Count > 0 ? climb : any.Count > 0 ? any
                 : wet.Count > 0 ? wet : open;   // flooded rooms, and rooms with nothing to stand on
 #if DEV
-            Kind = (from == good ? "floor" : from == climb ? "climb" : from == any ? "floor?" : from == wet ? "WATER" : "OPEN") + " " + from.Count;
+            Kind = (from == good ? "floor" : from == platform ? "platform" : from == low ? "low pole" : from == climb ? "climb" : from == any ? "floor?" : from == wet ? "WATER" : "OPEN") + " " + from.Count;
 #endif
             if (from.Count == 0) return room.MiddleOfTile(room.LocalCoordinateOfNode(0));
             return room.MiddleOfTile(from[new System.Random(seed).Next(from.Count)]);
@@ -170,10 +195,10 @@ namespace RoomCounter
             }
             if (!touched)
             {
-                // Floats where it was hidden until somebody takes it.
-                firstChunk.HardSetPosition(home + new Vector2(0f, 2f * (float)Math.Sin(time)));
+                // Lies still where it was hidden until somebody takes it.
+                firstChunk.HardSetPosition(rest);
                 firstChunk.vel = Vector2.zero;
-                rotation = lastRotation = Vector2.up;
+                rotation = lastRotation = tall ? Vector2.right : Vector2.up;   // on its flat side
                 rotationSpeed = 0f;
             }
             // Would otherwise be written into the save with the shelter.
@@ -222,6 +247,7 @@ namespace RoomCounter
         public override void InitiateSprites(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam)
         {
             var sprite = new FSprite(Picture(picture), true);
+            tall = sprite.height > sprite.width;
             sprite.scale = Size / Math.Max(sprite.width, sprite.height);
             bool loaded = Futile.atlasManager.DoesContainElementWithName(Glint);
             if (!loaded && File.Exists(AssetManager.ResolveFilePath(Glint + ".png")))
